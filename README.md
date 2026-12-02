@@ -1,4 +1,4 @@
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange?style=for-the-badge&logo=homeassistant)](https://gitlab.com)
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange?style=for-the-badge&logo=homeassistant)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ciocotab-cpu&repository=simple_inventory_enhanced)
 [![license_badge](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge&logo=mit)](https://opensource.org/licenses/MIT)
 <a href="https://www.buymeacoffee.com/ciocotab" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/Donate-Buy%20me%20a%20beer-yellow?style=for-the-badge&amp;logo=buy-me-a-coffee" alt="Buy me a beer"></a>
 <a href="https://www.paypal.com/myaccount/transfer/homepage/external/profile?flowContextData=mzq-R_8FOQdhsKxFCaHMvh-FQbxugbOz1hlsuniz4OpES20TJ-qm2KlvfzTtLn7OQfuXHWOHvAisKPGzJc4bSZwsv5zF2yM2hA9E8a4fC0PeSh4pVdRoVf3Ndkp1jjjSCdEt4--eyvw0sV4PbhRdSnLjtQifYLg-uNB7UBTBFnmbDPwTW154Uj5eQ_f3kLiGq1c6qh4u_pG2UmujY2c4lzw_-4ngkXLYkWMTmGf-4fi15oAwPJOdSjVrECUh8b3tX4P9Z_RI6FKVBGiBp9v7t2c9SQin4QOc6hICRaPmSl4h4X4bFphK9Heyz4O0Zs_gGiMZgL9UECNXTwYonPI4LDzKTvpVEXPHFXck7j9pta8cTtRI9bnTjTEL37G9jsZHtrM0M_NHq2lX8IhK1y_lxVnuYeFVlBwDvI6_uSzSV80kfNyscsRP6VKq-l8" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/Donate-PayPal-blue?logo=paypal&amp;style=for-the-badge" alt="PayPal"></a>
@@ -24,12 +24,12 @@ Before installing or updating to this version, export your existing inventory fr
 ### 1. Custom Installation via HACS (Custom Repository)
 1. Open Home Assistant and click **HACS** in the sidebar.
 2. Click the **three dots** in the upper right corner and select **Custom Repositories**.
-3. Paste the GitHub repository URL into the text box:  
+3. Paste the GitHub repository URL into the text box:
    `https://github.com/ciocotab-cpu/simple_inventory_enhanced`
 4. Under **Category**, select **Integration**.
 5. Click the **Add** button.
-6. The Inventory will appear in the HACS list under "New Repositories".
-7. Click the Inventory and press **Download** in the bottom right corner.
+6. Find **Simple Inventory Enhanced** in HACS and open its repository page.
+7. Click **Download** to install it.
 
 ### 2. Manual Installation (without HACS)
 1. Download the zip file from the last release.
