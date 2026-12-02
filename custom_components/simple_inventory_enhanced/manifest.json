@@ -11,8 +11,8 @@
     "websocket_api"
   ],
   "documentation": "https://github.com/ciocotab-cpu/simple_inventory_enhanced",
-  "integration_type": "device",
-  "iot_class": "local_polling",
+  "integration_type": "service",
+  "iot_class": "calculated",
   "issue_tracker": "https://github.com/ciocotab-cpu/simple_inventory_enhanced/issues",
   "requirements": [
     "aiosqlite==0.22.1"
