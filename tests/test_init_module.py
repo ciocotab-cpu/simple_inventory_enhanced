@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -37,7 +38,11 @@ def hass_mock() -> MagicMock:
     hass.services = MagicMock()
     hass.services.async_register = MagicMock()
     hass.services.async_remove = MagicMock()
+    hass.services.async_call = AsyncMock()
     hass.services.has_service = MagicMock(return_value=True)
+
+    hass.http = MagicMock()
+    hass.http.async_register_static_paths = AsyncMock()
 
     hass.config_entries = MagicMock()
     hass.config_entries.async_forward_entry_setups = AsyncMock(return_value=True)
@@ -84,6 +89,9 @@ async def test_async_setup_entry_first_creates_repo_and_registers_services(
         patch("custom_components.simple_inventory_enhanced.TodoManager") as todo_cls,
         patch("custom_components.simple_inventory_enhanced.ServiceHandler") as handler_cls,
         patch(
+            "custom_components.simple_inventory_enhanced.add_extra_js_url"
+        ) as add_extra_js_url_mock,
+        patch(
             "custom_components.simple_inventory_enhanced.async_register_intents"
         ) as register_intents_mock,
     ):
@@ -123,6 +131,16 @@ async def test_async_setup_entry_first_creates_repo_and_registers_services(
         coord.async_initialize.assert_awaited_once()
         coord.async_upsert_inventory_metadata.assert_awaited_once()
 
+        hass_mock.http.async_register_static_paths.assert_awaited_once()
+        static_path = hass_mock.http.async_register_static_paths.call_args.args[0][0]
+        assert static_path.url_path == f"/{DOMAIN}"
+        assert Path(static_path.path).parent.name == "simple_inventory_enhanced"
+        assert Path(static_path.path).name == "www"
+        assert static_path.cache_headers is False
+        add_extra_js_url_mock.assert_called_once_with(
+            hass_mock, f"/{DOMAIN}/simple-inventory-enhanced-card.js"
+        )
+
         # Services registered once
         registered_names = {c.args[1] for c in hass_mock.services.async_register.call_args_list}
         assert registered_names == {
@@ -161,6 +179,9 @@ async def test_async_setup_entry_second_does_not_reregister_services(
         ) as coord_cls,
         patch("custom_components.simple_inventory_enhanced.TodoManager"),
         patch("custom_components.simple_inventory_enhanced.ServiceHandler") as handler_cls,
+        patch(
+            "custom_components.simple_inventory_enhanced.add_extra_js_url"
+        ) as add_extra_js_url_mock,
     ):
         repo = repo_cls.return_value
         repo.async_initialize = AsyncMock()
@@ -185,6 +206,43 @@ async def test_async_setup_entry_second_does_not_reregister_services(
         calls_after_second = hass_mock.services.async_register.call_count
 
         assert calls_after_second == calls_after_first
+        hass_mock.http.async_register_static_paths.assert_awaited_once()
+        add_extra_js_url_mock.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_card_static_path_is_reused_after_last_entry_unloads(
+    hass_mock: MagicMock, entry1: MagicMock
+) -> None:
+    hass_mock.async_create_task = MagicMock(side_effect=lambda coro: asyncio.create_task(coro))
+
+    with (
+        patch("custom_components.simple_inventory_enhanced.InventoryRepository") as repo_cls,
+        patch(
+            "custom_components.simple_inventory_enhanced.SimpleInventoryCoordinator"
+        ) as coord_cls,
+        patch("custom_components.simple_inventory_enhanced.TodoManager"),
+        patch("custom_components.simple_inventory_enhanced.ServiceHandler"),
+        patch("custom_components.simple_inventory_enhanced.add_extra_js_url") as add_url,
+        patch("custom_components.simple_inventory_enhanced.remove_extra_js_url") as remove_url,
+        patch("custom_components.simple_inventory_enhanced.async_register_intents"),
+        patch("custom_components.simple_inventory_enhanced.async_unregister_intents"),
+    ):
+        repo_cls.return_value.async_initialize = AsyncMock()
+        repo_cls.return_value.async_close = AsyncMock()
+        coord_cls.return_value.async_initialize = AsyncMock()
+        coord_cls.return_value.async_unload = AsyncMock()
+        coord_cls.return_value.async_upsert_inventory_metadata = AsyncMock()
+
+        await async_setup_entry(hass_mock, entry1)
+        await async_unload_entry(hass_mock, entry1)
+        await async_setup_entry(hass_mock, entry1)
+
+        hass_mock.http.async_register_static_paths.assert_awaited_once()
+        assert add_url.call_count == 2
+        remove_url.assert_called_once_with(
+            hass_mock, f"/{DOMAIN}/simple-inventory-enhanced-card.js"
+        )
 
 
 @pytest.mark.asyncio
@@ -203,6 +261,7 @@ async def test_async_setup_entry_create_global_triggers_flow(
         ) as coord_cls,
         patch("custom_components.simple_inventory_enhanced.TodoManager"),
         patch("custom_components.simple_inventory_enhanced.ServiceHandler"),
+        patch("custom_components.simple_inventory_enhanced.add_extra_js_url"),
     ):
         repo_cls.return_value.async_initialize = AsyncMock()
         coord_cls.return_value.async_initialize = AsyncMock()
@@ -230,6 +289,7 @@ async def test_async_unload_entry_non_last_keeps_services_and_repo(
         "coordinators": {entry1.entry_id: coord1, entry2.entry_id: coord2},
         "services_registered": True,
         "repository": repo,
+        "card_registered": True,
     }
 
     with patch(
@@ -257,11 +317,17 @@ async def test_async_unload_entry_last_removes_services_and_closes_repo(
         "coordinators": {entry1.entry_id: coord},
         "services_registered": True,
         "repository": repo,
+        "card_registered": True,
     }
 
-    with patch(
-        "custom_components.simple_inventory_enhanced.async_unregister_intents"
-    ) as unregister_intents_mock:
+    with (
+        patch(
+            "custom_components.simple_inventory_enhanced.async_unregister_intents"
+        ) as unregister_intents_mock,
+        patch(
+            "custom_components.simple_inventory_enhanced.remove_extra_js_url"
+        ) as remove_extra_js_url_mock,
+    ):
         ok = await async_unload_entry(hass_mock, entry1)
         assert ok is True
 
@@ -284,6 +350,9 @@ async def test_async_unload_entry_last_removes_services_and_closes_repo(
         repo.async_close.assert_awaited_once()
         assert DOMAIN not in hass_mock.data
         unregister_intents_mock.assert_called_once_with(hass_mock)
+        remove_extra_js_url_mock.assert_called_once_with(
+            hass_mock, f"/{DOMAIN}/simple-inventory-enhanced-card.js"
+        )
 
 
 @pytest.mark.asyncio
