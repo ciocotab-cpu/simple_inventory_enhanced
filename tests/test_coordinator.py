@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -404,7 +405,7 @@ async def test_async_get_items_expiring_soon_skips_invalid_date(
         ]
     )
 
-    with caplog.at_level("WARNING"):
+    with caplog.at_level(logging.WARNING):
         items = await coordinator.async_get_items_expiring_soon("kitchen_123")
 
     assert items == []

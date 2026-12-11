@@ -7,6 +7,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 
 from ..const import DOMAIN
 from ..coordinator import SimpleInventoryCoordinator
@@ -34,10 +35,10 @@ class InventorySensor(SensorEntity):
         self._attr_icon = icon
         self._attr_native_unit_of_measurement = "items"
         self._attr_extra_state_attributes: dict[str, Any] = {}
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, entry_id)},
-            "name": inventory_name,
-        }
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry_id)},
+            name=inventory_name,
+        )
 
     async def async_added_to_hass(self) -> None:
         """Register callbacks."""
