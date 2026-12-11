@@ -1,4 +1,4 @@
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange?style=for-the-badge&logo=homeassistant)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ciocotab-cpu&repository=simple_inventory_enhanced)
+[![hacs_badge](https://img.shields.io/badge/HACS-orange?style=for-the-badge&logo=homeassistant)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ciocotab-cpu&repository=simple_inventory_enhanced)
 [![license_badge](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge&logo=mit)](https://opensource.org/licenses/MIT)
 <a href="https://www.buymeacoffee.com/ciocotab" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/Donate-Buy%20me%20a%20beer-yellow?style=for-the-badge&amp;logo=buy-me-a-coffee" alt="Buy me a beer"></a>
 <a href="https://www.paypal.com/myaccount/transfer/homepage/external/profile?flowContextData=mzq-R_8FOQdhsKxFCaHMvh-FQbxugbOz1hlsuniz4OpES20TJ-qm2KlvfzTtLn7OQfuXHWOHvAisKPGzJc4bSZwsv5zF2yM2hA9E8a4fC0PeSh4pVdRoVf3Ndkp1jjjSCdEt4--eyvw0sV4PbhRdSnLjtQifYLg-uNB7UBTBFnmbDPwTW154Uj5eQ_f3kLiGq1c6qh4u_pG2UmujY2c4lzw_-4ngkXLYkWMTmGf-4fi15oAwPJOdSjVrECUh8b3tX4P9Z_RI6FKVBGiBp9v7t2c9SQin4QOc6hICRaPmSl4h4X4bFphK9Heyz4O0Zs_gGiMZgL9UECNXTwYonPI4LDzKTvpVEXPHFXck7j9pta8cTtRI9bnTjTEL37G9jsZHtrM0M_NHq2lX8IhK1y_lxVnuYeFVlBwDvI6_uSzSV80kfNyscsRP6VKq-l8" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/Donate-PayPal-blue?logo=paypal&amp;style=for-the-badge" alt="PayPal"></a>
@@ -14,28 +14,108 @@ This version introduces, in particular:
 - the inclusion of an ID in export and import data;
 - a database migration to the v4 schema, which preserves objects and their associated links.
 
-### Backup before updating
+## Installation
 
-Before installing or updating to this version, export your existing inventory from Home Assistant and keep the exported file as a backup. The JSON format is recommended. After the update, the database migration should automatically retain your existing data; only import your backup via `simple_inventory_enhanced/import` if data is missing or needs to be restored. If you are importing into an inventory that is already populated, avoid using `merge_quantities`, as this would cause quantities to be added together again. The import feature supports both JSON and CSV formats; further details can be found in the [Import and Export](#import-and-export) section.
+### HACS
 
+1. In Home Assistant, open **HACS → Integrations**.
+2. Search for **Simple Inventory Enhanced** and download it. (It will appear in search after acceptance into the HACS default catalog.)
+3. Restart Home Assistant.
+4. Go to **Settings → Devices & services → Add integration**, search for **Simple Inventory Enhanced**, and create an inventory.
 
-### 📥 Installation Guide
+The companion Lovelace card is bundled with the integration (card release **v1.2.4**) and registered automatically. You do not need to install a second HACS repository or add a dashboard resource. Add a card to a dashboard and select **Simple Inventory Enhanced Card**, or configure it in YAML:
 
-### 1. Custom Installation via HACS (Custom Repository)
-1. Open Home Assistant and click **HACS** in the sidebar.
-2. Click the **three dots** in the upper right corner and select **Custom Repositories**.
-3. Paste the GitHub repository URL into the text box:
-   `https://github.com/ciocotab-cpu/simple_inventory_enhanced`
-4. Under **Category**, select **Integration**.
-5. Click the **Add** button.
-6. Find **Simple Inventory Enhanced** in HACS and open its repository page.
-7. Click **Download** to install it.
+```yaml
+type: custom:simple-inventory-enhanced-card
+entity: sensor.kitchen_inventory
+title: Kitchen
+columns: 2
+```
 
-### 2. Manual Installation (without HACS)
-1. Download the zip file from the last release.
-2. Extract in the folder custom_components\simple_inventory_enhanced.
+Replace `sensor.kitchen_inventory` with the inventory sensor entity ID created in your Home Assistant instance. The card supports product search, stock editing, barcode scanning, import/export, sorting, and dashboard layout settings. See the [companion card project](https://github.com/ciocotab-cpu/simple-inventory-enhanced-card) for screenshots and card options.
 
-### 3. Final Setup
-1. Restart Home Assistant
-2. Create Inventory in Integration
-3. Install **[Simple Inventory Enhanced Card](https://github.com/ciocotab-cpu/simple-inventory-enhanced-card)** for best experience
+The bundled card is MIT-licensed; its license and the Apache-2.0 notice for its bundled `html5-qrcode` v2.3.9 dependency are included in the integration's `www` directory.
+
+### Manual installation
+
+1. Download the latest release ZIP.
+2. Extract `custom_components/simple_inventory_enhanced` into the same path in your Home Assistant configuration directory.
+3. Restart Home Assistant and add **Simple Inventory Enhanced** from **Settings → Devices & services**.
+
+## What the integration creates
+
+Each inventory creates these sensors (entity IDs are generated by Home Assistant from the inventory name):
+
+| Sensor | State and useful attributes |
+| --- | --- |
+| `<inventory> Inventory` | Total quantity in the inventory; includes `inventory_id`, `total_items`, `total_quantity`, `below_threshold`, and `expiring_soon` attributes. |
+| `<inventory> Items Expiring Soon` | Count of items approaching their expiry alert date; includes an `expiring_items` list with expiry details. |
+| `<inventory> Expired Items` | Count of expired items; includes an `expired_items` list. |
+
+The integration also creates a global inventory entry and two global sensors: **All Items Expiring Soon** and **All Expired Items**. They report the corresponding expiry counts and item details across inventories.
+
+## Services
+
+Call these under the `simple_inventory_enhanced` service domain. For inventory-specific services, use `inventory_id` or `inventory_name` to select the inventory. The `inventory_name` match is case-insensitive. Barcode values should be quoted in YAML, especially when they start with zero.
+
+| Service | Fields |
+| --- | --- |
+| `add_item` | `inventory_id`, `inventory_name`, `name`, `barcode`, `aliases`, `quantity`, `unit`, `price`, `category`, `expiry_date`, `expiry_alert_days`, `auto_add_enabled`, `auto_add_to_list_quantity`, `desired_quantity`, `todo_list`, `location`, `description`, `auto_add_id_to_description_enabled`, `todo_quantity_placement` |
+| `remove_item` | `inventory_id`, `inventory_name`, `name`, `barcode` |
+| `increment_item` | `inventory_id`, `inventory_name`, `name`, `barcode`, `amount`, `price` |
+| `decrement_item` | `inventory_id`, `inventory_name`, `name`, `barcode`, `amount`, `price` |
+| `update_item` | `inventory_id`, `inventory_name`, `old_name`, `name`, `barcode`, `aliases`, `quantity`, `unit`, `price`, `category`, `expiry_date`, `auto_add_enabled`, `auto_add_to_list_quantity`, `desired_quantity`, `todo_list`, `expiry_alert_days`, `location`, `description`, `auto_add_id_to_description_enabled`, `todo_quantity_placement` |
+| `get_items` | `inventory_id`, `inventory_name` |
+| `get_items_from_all_inventories` | No fields |
+| `lookup_barcode_product` | `barcode` |
+| `lookup_by_barcode` | `barcode` |
+| `scan_barcode` | `barcode`, `action` (`increment`, `decrement`, or `lookup`), `amount`, `inventory_id`, `price` |
+| `get_inventory_consumption_rates` | `inventory_id`, `window_days` |
+| `get_item_consumption_rates` | `inventory_id`, `name`, `window_days` |
+
+`name` and `barcode` can identify an existing item for quantity changes; `amount` defaults to 1 for increment/decrement. `update_item` requires `old_name` and the new `name`. For add/update, `aliases`, `category`, and `location` accept comma-separated values. `desired_quantity` sets the target restock amount; `todo_list` chooses a Home Assistant To-do entity, and `todo_quantity_placement` controls where the requested quantity appears in the To-do item (`name`, `description`, or `none`). Consumption services return daily and weekly rates, estimated days until depletion, and average restock intervals; `window_days` optionally limits the history period.
+
+Example:
+
+```yaml
+action: simple_inventory_enhanced.add_item
+data:
+  inventory_name: Kitchen
+  name: Oat milk
+  quantity: 2
+  unit: cartons
+  expiry_date: "2026-12-31"
+  barcode: "012345678901"
+```
+
+## Import and export
+
+Use the card's **Export** and **Import** actions to save or restore an inventory. Both **JSON** and **CSV** are supported.
+
+- JSON exports include the inventory ID, name, description, export timestamp, and an `items` array. Item IDs and associated item data are included.
+- CSV exports include columns for `id`, `name`, `description`, `quantity`, `unit`, `price`, `location`, `category`, `expiry_date`, `expiry_alert_days`, `auto_add_enabled`, `auto_add_id_to_description_enabled`, `auto_add_to_list_quantity`, `desired_quantity`, `todo_list`, `todo_quantity_placement`, `barcodes`, and `aliases`.
+- On import, duplicate items use one of three strategies: `skip` (default), `overwrite`, or `merge_quantities`. The last strategy adds imported quantities to the quantities already in the inventory.
+
+Before upgrading an existing installation, export a backup (JSON is recommended). The database migration is designed to preserve existing data; restore from the backup only if data is missing. Avoid `merge_quantities` when restoring into a populated inventory, as it adds the quantities a second time.
+
+## Barcode lookup and scanning
+
+The card can scan product barcodes using the device camera. Camera access requires a secure browser context, normally an HTTPS Home Assistant URL.
+
+When looking up a product not already in an inventory, the integration can query **Open Food Facts** (default), **Open Beauty Facts**, **Open Pet Food Facts**, and **UPC Item DB** (trial API). Product data availability depends on each external database. The `lookup_by_barcode` service searches items already stored in your inventories; `lookup_barcode_product` looks up product information externally; `scan_barcode` can look up, increment, or decrement the matched inventory item.
+
+## Voice control and LLM tools
+
+The integration registers Home Assistant Assist intents for adding/restocking an existing item, removing/consuming an item, querying an item's quantity, setting an exact quantity, counting expired or expiring items, counting low-stock items, and listing expired or expiring items. LLM-backed Assist conversation agents can call these tools automatically; no sentence file is required for LLM agents.
+
+For local Assist sentence matching, an English example template is included at `custom_components/simple_inventory_enhanced/data/custom_sentences/en/simple_inventory_enhanced.yaml`. During initial inventory setup, select **Install example voice commands** to copy it into `<config>/custom_sentences/en/` and reload conversation sentences. Alternatively, copy it there manually and reload custom sentences. The templates cover adding/restocking and consuming items, checking an item's quantity, setting an exact quantity, counting expired or expiring items, counting low-stock items, and listing expired or expiring items. Example phrases include:
+
+- “Add 2 oat milk to Kitchen”
+- “Remove 1 oat milk from Kitchen”
+- “How many oat milk do we have in Kitchen?”
+- “Set oat milk to 3 in Kitchen”
+- “How many items are expiring soon?”
+- “How many items are low on stock?”
+- “Which items are expired?”
+
+The corresponding LLM tools are `SimpleInventoryAddItem`, `SimpleInventoryRemoveItem`, `SimpleInventoryQueryItem`, `SimpleInventorySetItemQuantity`, `SimpleInventoryExpiryCountQuery`, `SimpleInventoryLowStockCountQuery`, and `SimpleInventoryExpiryListQuery`.

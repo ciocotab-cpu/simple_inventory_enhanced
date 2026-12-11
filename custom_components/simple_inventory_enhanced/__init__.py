@@ -5,9 +5,12 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Coroutine
+from pathlib import Path
 from typing import Any
 
 import homeassistant.helpers.config_validation as cv
+from homeassistant.components.frontend import add_extra_js_url, remove_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 
@@ -50,6 +53,10 @@ _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = ["sensor"]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+_CARD_STATIC_PATH_REGISTERED = f"{DOMAIN}_card_static_path_registered"
+_CARD_REGISTRATION_LOCK = f"{DOMAIN}_card_registration_lock"
+_CARD_STATIC_URL = f"/{DOMAIN}/simple-inventory-enhanced-card.js"
+_CARD_DIRECTORY = Path(__file__).parent / "www"
 
 # All service names registered by this integration.  Keep in sync with the
 # registration table in async_setup_entry and with services.yaml.
@@ -80,6 +87,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             "repository_task": None,
             "todo_manager": None,
             "service_handler": None,
+            "card_registered": False,
         },
     )
 
@@ -102,6 +110,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = SimpleInventoryCoordinator(hass, entry, repository)
     await coordinator.async_initialize()
     domain_data["coordinators"][entry.entry_id] = coordinator
+
+    card_registration_lock: asyncio.Lock = hass.data.setdefault(
+        _CARD_REGISTRATION_LOCK, asyncio.Lock()
+    )
+    async with card_registration_lock:
+        if not hass.data.get(_CARD_STATIC_PATH_REGISTERED):
+            await hass.http.async_register_static_paths(
+                [
+                    StaticPathConfig(
+                        f"/{DOMAIN}",
+                        str(_CARD_DIRECTORY),
+                        cache_headers=False,
+                    )
+                ]
+            )
+            hass.data[_CARD_STATIC_PATH_REGISTERED] = True
+
+        if not domain_data.get("card_registered"):
+            add_extra_js_url(hass, _CARD_STATIC_URL)
+            domain_data["card_registered"] = True
 
     if not domain_data.get("services_registered"):
         todo_manager = TodoManager(hass)
@@ -246,6 +274,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             _remove_service(hass, svc_name)
         async_unregister_intents(hass)
         domain_data["services_registered"] = False
+
+    if domain_data.get("card_registered"):
+        remove_extra_js_url(hass, _CARD_STATIC_URL)
 
     repository: InventoryRepository | None = domain_data.get("repository")
     if repository:

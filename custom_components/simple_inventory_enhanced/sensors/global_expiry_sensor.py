@@ -7,6 +7,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 
 from ..const import DOMAIN
 from ..coordinator import SimpleInventoryCoordinator
@@ -26,10 +27,10 @@ class GlobalItemsExpiringSoonSensor(SensorEntity):
         self._attr_icon = "mdi:calendar-alert"
         self._attr_native_unit_of_measurement = "items"
         self._attr_extra_state_attributes: dict[str, Any] = {}
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, "global_expiry_tracker")},
-            "name": "All Items Expiring Soon",
-        }
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, "global_expiry_tracker")},
+            name="All Items Expiring Soon",
+        )
 
     async def async_added_to_hass(self) -> None:
         """Register callbacks and perform initial refresh."""
